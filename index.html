@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#09090b" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Daily Checklist</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            surface: '#121215',
+            surfaceElevated: '#1a1a1f',
+            borderSubtle: '#27272d',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Utilitarian native Android touch feel */
+    html, body {
+      background-color: #09090b;
+      color: #f4f4f5;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: contain;
+    }
+
+    /* Hide scrollbars on horizontal day selector while remaining scrollable */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Smooth checkbox tap feedback */
+    .set-btn {
+      transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .set-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Safe area padding for Android/iOS bottom navigation bars */
+    .pb-safe {
+      padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+    }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Sticky Top App Bar & Day Selector -->
+  <header class="sticky top-0 z-30 bg-[#09090b]/95 backdrop-blur-md border-b border-borderSubtle">
+    <div class="max-w-lg mx-auto px-3 pt-3 pb-2">
+      <!-- Title & Quick Action Row -->
+      <div class="flex items-center justify-between gap-2 mb-2.5">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 id="headerDayTitle" class="text-lg font-extrabold tracking-tight text-white truncate">Monday</h1>
+            <span id="todayBadge" class="hidden text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Today</span>
+            <span id="physioBadge" class="hidden text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">Physio</span>
+          </div>
+          <p id="headerDaySubtitle" class="text-xs font-medium text-zinc-400 truncate">Legs</p>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="openBackupBtn" type="button" aria-label="Backup and Restore"
+            class="px-2.5 py-1.5 rounded-lg bg-surfaceElevated border border-borderSubtle text-xs font-semibold text-zinc-300 active:bg-zinc-800">
+            Backup
+          </button>
+          <button id="resetDayBtn" type="button"
+            class="px-2.5 py-1.5 rounded-lg bg-surfaceElevated border border-borderSubtle text-xs font-semibold text-red-400 active:bg-red-950/50">
+            Reset Day
+          </button>
+        </div>
+      </div>
+
+      <!-- Daily Completion Progress Bar -->
+      <div class="mb-3">
+        <div class="flex items-center justify-between text-xs mb-1">
+          <span id="dailyCounterText" class="font-semibold text-zinc-200">0 / 0 sets completed (0%)</span>
+          <div class="flex items-center gap-2 text-[11px] font-medium text-zinc-400">
+            <span id="rehabMiniCounter">Rehab: 0/0</span>
+            <span id="workoutMiniCounter">Workout: 0/0</span>
+          </div>
+        </div>
+        <div class="w-full h-2.5 bg-zinc-800 rounded-full overflow-hidden">
+          <div id="dailyProgressBar" class="h-full bg-emerald-500 transition-all duration-200 ease-out rounded-full" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <!-- Mon-Sun Day Selector Pills + Weekly Mini Overview -->
+      <nav id="daySelector" class="grid grid-cols-7 gap-1" aria-label="Day Selector">
+        <!-- Populated dynamically -->
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 w-full max-w-lg mx-auto px-3 pt-4 pb-safe space-y-5">
+
+    <!-- Rehab Routine Section -->
+    <section id="rehabSection" aria-labelledby="rehabHeading">
+      <div class="flex items-center justify-between mb-2.5 px-0.5">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+          <h2 id="rehabHeading" class="text-sm font-bold uppercase tracking-wider text-zinc-200">Rehab Routine</h2>
+        </div>
+        <span id="rehabSectionBadge" class="text-xs font-semibold text-sky-400">0 / 0</span>
+      </div>
+      <div id="rehabList" class="space-y-2.5">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- Workout Routine Section -->
+    <section id="workoutSection" aria-labelledby="workoutHeading">
+      <div class="flex items-center justify-between mb-2.5 px-0.5">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <h2 id="workoutHeading" class="text-sm font-bold uppercase tracking-wider text-zinc-200">Workout Routine</h2>
+        </div>
+        <span id="workoutSectionBadge" class="text-xs font-semibold text-emerald-400">0 / 0</span>
+      </div>
+      <div id="workoutList" class="space-y-2.5">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- Weekly Overview Card -->
+    <section class="rounded-2xl bg-surface border border-borderSubtle p-3.5">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h2 class="text-sm font-bold uppercase tracking-wider text-zinc-200">Weekly Progress</h2>
+          <p id="weeklySummaryText" class="text-xs text-zinc-400 mt-0.5">0 / 0 sets completed (0%)</p>
+        </div>
+        <button id="weeklyResetBtn" type="button"
+          class="px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/30 text-xs font-semibold text-red-400 active:bg-red-500/20">
+          Weekly Reset
+        </button>
+      </div>
+
+      <div id="weeklyOverviewGrid" class="space-y-2">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- Install Tip Footer (Minimal) -->
+    <div class="text-center text-[11px] text-zinc-500 pt-1 pb-2">
+      Android: Tap browser menu (&#8942;) &rarr; Add to Home Screen
+    </div>
+  </main>
+
+  <!-- Custom Confirmation Modal (No native confirm/alert) -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="w-full max-w-xs rounded-2xl bg-surfaceElevated border border-borderSubtle p-5 shadow-2xl">
+      <h3 id="confirmTitle" class="text-base font-bold text-white mb-1.5">Confirm Reset</h3>
+      <p id="confirmMessage" class="text-sm text-zinc-400 mb-5">Are you sure?</p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="confirmCancelBtn" type="button"
+          class="py-2.5 rounded-xl bg-zinc-800 text-sm font-semibold text-zinc-200 active:bg-zinc-700">
+          Cancel
+        </button>
+        <button id="confirmAcceptBtn" type="button"
+          class="py-2.5 rounded-xl bg-red-600 text-sm font-semibold text-white active:bg-red-500">
+          Reset
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Backup / Export / Import Modal -->
+  <div id="backupModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-surfaceElevated border border-borderSubtle p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold text-white">Backup &amp; Restore</h3>
+        <button id="closeBackupBtn" type="button" class="text-zinc-400 hover:text-white px-2 py-1 text-lg leading-none">&times;</button>
+      </div>
+
+      <p class="text-xs text-zinc-400 mb-4">
+        Progress saves automatically in this browser. Export a JSON backup or paste one below to restore.
+      </p>
+
+      <div class="grid grid-cols-2 gap-2 mb-3">
+        <button id="exportJsonBtn" type="button"
+          class="py-2.5 px-3 rounded-xl bg-emerald-600 text-xs font-bold text-white active:bg-emerald-500">
+          Download JSON
+        </button>
+        <button id="copyJsonBtn" type="button"
+          class="py-2.5 px-3 rounded-xl bg-zinc-800 border border-borderSubtle text-xs font-bold text-zinc-200 active:bg-zinc-700">
+          Copy JSON
+        </button>
+      </div>
+
+      <label for="importFileInput"
+        class="block w-full text-center py-2.5 px-3 mb-3 rounded-xl bg-zinc-800/80 border border-dashed border-zinc-600 text-xs font-semibold text-zinc-300 cursor-pointer active:bg-zinc-700">
+        Import from JSON File
+      </label>
+      <input id="importFileInput" type="file" accept="application/json,.json" class="hidden" />
+
+      <textarea id="jsonTextarea" rows="4" placeholder="Paste exported JSON here..."
+        class="w-full rounded-xl bg-[#09090b] border border-borderSubtle p-2.5 text-xs text-zinc-200 font-mono mb-2 focus:outline-none focus:border-emerald-500"></textarea>
+
+      <button id="restoreTextBtn" type="button"
+        class="w-full py-2.5 rounded-xl bg-sky-600 text-xs font-bold text-white active:bg-sky-500">
+        Restore from Text
+      </button>
+
+      <p id="backupStatus" class="text-xs text-center mt-2.5 min-h-[1rem] text-emerald-400"></p>
+    </div>
+  </div>
+
+  <!-- Toast Message -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-zinc-800 border border-zinc-700 text-xs font-semibold text-white shadow-lg"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // 1. PROGRAM DATA (Exact finalized 5-Day Gym + Weekly Rehab)
+      // ============================================================
+      const DAYS = [
+        { id: 'mon', short: 'Mon', full: 'Monday', subtitle: 'Legs', physioDay: false, jsDay: 1 },
+        { id: 'tue', short: 'Tue', full: 'Tuesday', subtitle: 'Push', physioDay: false, jsDay: 2 },
+        { id: 'wed', short: 'Wed', full: 'Wednesday', subtitle: 'Pull | Weekly Physio Appointment Day', physioDay: true, jsDay: 3 },
+        { id: 'thu', short: 'Thu', full: 'Thursday', subtitle: 'Rest Day', physioDay: false, jsDay: 4 },
+        { id: 'fri', short: 'Fri', full: 'Friday', subtitle: 'Lower', physioDay: false, jsDay: 5 },
+        { id: 'sat', short: 'Sat', full: 'Saturday', subtitle: 'Upper', physioDay: false, jsDay: 6 },
+        { id: 'sun', short: 'Sun', full: 'Sunday', subtitle: 'Rest Day', physioDay: false, jsDay: 0 }
+      ];
+
+      const DAILY_REHAB = [
+        { id: 'r_calf_str', name: 'Toe-Raised Calf Stretch (Knee Straight)', category: 'Foot & Ankle Mobility', sets: 3, reps: '2–3 × 30–45 sec / side' },
+        { id: 'r_soleus_str', name: 'Toe-Raised Soleus Stretch (Knee Bent)', category: 'Foot & Ankle Mobility', sets: 3, reps: '2–3 × 30–45 sec / side' },
+        { id: 'r_plantar_str', name: 'Plantarflexion Stretch (Foot Behind Back)', category: 'Foot & Ankle Mobility', sets: 3, reps: '2–3 × 30–45 sec / side' },
+        { id: 'r_sl_balance', name: 'Single-Leg Balance (Barefoot)', category: 'Foot & Ankle Strength / Balance', sets: 3, reps: '2–3 × max hold (aim 45–60s) / side' }
+      ];
+
+      const STRENGTH_REHAB_DAYS = new Set(['tue', 'thu', 'sat', 'sun']);
+      const STRENGTH_REHAB = [
+        { id: 'r_band_dorsi', name: 'Resistance Band Dorsiflexion', category: 'Foot & Ankle Strength', sets: 3, reps: '3 × 12–15 reps (left)' },
+        { id: 'r_clamshells', name: 'Clamshells', category: 'TFL / Glute Rehab', sets: 3, reps: '2–3 × 12–15 reps / side' },
+        { id: 'r_wall_abd', name: 'Standing Wall Hip Abduction & Kickback', category: 'TFL / Glute Rehab', sets: 3, reps: '3 × 10–12 reps / side' },
+        { id: 'r_dead_bug', name: 'Dead Bug (Heel Taps / Marching)', category: 'Deep Core - TFL-Safe', sets: 3, reps: '3 × 8–10 reps / side' },
+        { id: 'r_bird_dog', name: 'Bird Dog (with 2–3s Pause)', category: 'Deep Core - TFL-Safe', sets: 3, reps: '3 × 6–8 reps / side' }
+      ];
+
+      const WORKOUTS = {
+        mon: [
+          { id: 'w_mon_1', order: 1, name: 'Leg Extension (Machine) - Isometric Only', sets: 4, reps: '35–45 sec', rest: '90s', load: '60–64 kg' },
+          { id: 'w_mon_2', order: 2, name: 'Hip Thrust (Machine)', sets: 3, reps: '6–8 reps', rest: '2–3m', load: '25–30 kg' },
+          { id: 'w_mon_3', order: 3, name: 'Lying Leg Curl (Machine)', sets: 3, reps: '6–8 reps', rest: '2m', load: '32–36 kg' },
+          { id: 'w_mon_4', order: 4, name: 'Calf Extension (Machine) - Left Only', sets: 3, reps: '10–15 reps', rest: '90s', load: '23–27 kg' },
+          { id: 'w_mon_5', order: 5, name: 'Back Extension (Weighted Hyperextension)', sets: 3, reps: '6–8 reps', rest: '2m', load: '15–20 kg plate' },
+          { id: 'w_mon_6', order: 6, name: 'Hip Adduction (Machine)', sets: 2, reps: '10–12 reps', rest: '90s', load: '45–50 kg' }
+        ],
+        tue: [
+          { id: 'w_tue_1', order: 1, name: 'Incline Bench Press (Dumbbell)', sets: 3, reps: '6–8 reps', rest: '2–3m', load: '24–26 kg DBs' },
+          { id: 'w_tue_2', order: 2, name: 'Shoulder Press (Smith)', sets: 3, reps: '6–9 reps', rest: '2m', load: '15–20 kg (Smith)' },
+          { id: 'w_tue_3', order: 3, name: 'JM Press (Smith)', sets: 3, reps: '7–10 reps (2–3 sets)', rest: '90s', load: '7.5–10 kg' },
+          { id: 'w_tue_4', order: 4, name: 'Chest Fly (Machine)', sets: 3, reps: '7–10 reps', rest: '90s–2m', load: '45–50 kg' },
+          { id: 'w_tue_5', order: 5, name: 'Lateral Raise (Cable)', sets: 3, reps: '8–10 reps', rest: '90s', load: '9–11 kg (Cable)' },
+          { id: 'w_tue_6', order: 6, name: 'Triceps Extension Overhead (Rope)', sets: 3, reps: '7–10 reps', rest: '90s', load: '27–32 kg' }
+        ],
+        wed: [
+          { id: 'w_wed_1', order: 1, name: 'Muscle-Up', sets: 2, reps: '3–5 reps', rest: '2m', load: 'Bodyweight' },
+          { id: 'w_wed_2', order: 2, name: 'Lat Pulldown (Cable, Machine, or Diverging)', sets: 3, reps: '6–8 reps', rest: '2–3m', load: '73–82 kg (Mach) / 68–77 kg (Cable)' },
+          { id: 'w_wed_3', order: 3, name: 'Iso-Lateral Row (Machine) or Seated Row', sets: 3, reps: '6–8 reps', rest: '2m', load: '40–45 kg (Iso) / 50–54 kg (Seated)' },
+          { id: 'w_wed_4', order: 4, name: 'Face Pull (Cable)', sets: 2, reps: '8–12 reps', rest: '90s', load: '45–50 kg' },
+          { id: 'w_wed_5', order: 5, name: 'Reverse Curl (Cable)', sets: 2, reps: '8–10 reps', rest: '90s', load: '21–23 kg' },
+          { id: 'w_wed_6', order: 6, name: 'Rear Delt Reverse Fly (Cable)', sets: 3, reps: '8–10 reps', rest: '90s', load: '7–9 kg' },
+          { id: 'w_wed_7', order: 7, name: 'Behind the Back Curl (Cable)', sets: 2, reps: '7–10 reps', rest: '90s', load: '23–25 kg' }
+        ],
+        thu: [],
+        fri: [
+          { id: 'w_fri_1', order: 1, name: 'Leg Extension (Machine) - Isometric Only', sets: 4, reps: '35–45 sec', rest: '90s', load: '60–64 kg' },
+          { id: 'w_fri_2', order: 2, name: 'Hip Thrust (Machine)', sets: 3, reps: '8–10 reps', rest: '2–3m', load: '25 kg' },
+          { id: 'w_fri_3', order: 3, name: 'Lying Leg Curl (Machine)', sets: 3, reps: '8–10 reps', rest: '2m', load: '27–32 kg' },
+          { id: 'w_fri_4', order: 4, name: 'Calf Extension (Machine) - Left Only', sets: 3, reps: '12–16 reps', rest: '90s', load: '23–27 kg' },
+          { id: 'w_fri_5', order: 5, name: 'Back Extension (Weighted Hyperextension)', sets: 3, reps: '8–10 reps (2–3 sets)', rest: '2m', load: '15 kg plate' },
+          { id: 'w_fri_6', order: 6, name: 'Hip Adduction (Machine)', sets: 2, reps: '10–12 reps', rest: '90s', load: '45–50 kg' }
+        ],
+        sat: [
+          { id: 'w_sat_1', order: 1, name: 'Muscle-Up', sets: 2, reps: '3–4 reps', rest: '2m', load: 'Bodyweight' },
+          { id: 'w_sat_2', order: 2, name: 'Incline DB Press', sets: 3, reps: '5–7 reps', rest: '2–3m', load: '26 kg (DB)' },
+          { id: 'w_sat_3', order: 3, name: 'Lat Pulldown (Cable, Machine, or Diverging)', sets: 3, reps: '6–8 reps', rest: '2–3m', load: '73–82 kg (Mach) / 68–77 kg (Cable)' },
+          { id: 'w_sat_4', order: 4, name: 'Overhead Press (Smith Machine)', sets: 2, reps: '6–8 reps', rest: '2m', load: '15–17.5 kg' },
+          { id: 'w_sat_5', order: 5, name: 'Iso-Lateral Row (Machine) or Seated Row', sets: 3, reps: '6–8 reps', rest: '2m', load: '40–45 kg (Iso) / 50–54 kg (Seated)' },
+          { id: 'w_sat_6', order: 6, name: 'Chest Fly (Machine)', sets: 2, reps: '7–10 reps', rest: '90s', load: '45–50 kg' },
+          { id: 'w_sat_7', order: 7, name: 'Rear Delt Reverse Fly (Cable)', sets: 3, reps: '8–10 reps', rest: '90s', load: '7–9 kg' },
+          { id: 'w_sat_8', order: 8, name: 'Overhead Rope Ext', sets: 2, reps: '6–8 reps', rest: '90s–2m', load: '27 kg (Rope)' },
+          { id: 'w_sat_9', order: 9, name: 'Preacher Curl (Machine) or Behind the Back Curl (Cable)', sets: 2, reps: '7–10 reps', rest: '90s', load: '32–36 kg (Preacher) / 23–25 kg (Beh)' }
+        ],
+        sun: []
+      };
+
+      // ============================================================
+      // 2. PWA MANIFEST (Dynamic Data URI for single-file install)
+      // ============================================================
+      function injectManifest() {
+        try {
+          const manifest = {
+            name: 'Daily Workout & Rehab Checklist',
+            short_name: 'Checklist',
+            start_url: '.',
+            display: 'standalone',
+            background_color: '#09090b',
+            theme_color: '#09090b',
+            orientation: 'portrait'
+          };
+          const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+          const link = document.createElement('link');
+          link.rel = 'manifest';
+          link.href = URL.createObjectURL(blob);
+          document.head.appendChild(link);
+        } catch (err) {
+          // Silently ignore if blocked in sandboxed iframe
+        }
+      }
+
+      // ============================================================
+      // 3. STATE & STORAGE
+      // ============================================================
+      const STORAGE_KEY = 'daily_workout_rehab_checklist_v1';
+      const todayJsDay = new Date().getDay();
+      const todayObj = DAYS.find(d => d.jsDay === todayJsDay) || DAYS[0];
+
+      let state = loadState();
+      let activeDayId = todayObj.id;
+      let pendingConfirmAction = null;
+
+      function getDefaultState() {
+        return {
+          version: 1,
+          checks: {
+            mon: {}, tue: {}, wed: {}, thu: {}, fri: {}, sat: {}, sun: {}
+          }
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return getDefaultState();
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object' || !parsed.checks) return getDefaultState();
+          const merged = getDefaultState();
+          DAYS.forEach(d => {
+            if (parsed.checks[d.id] && typeof parsed.checks[d.id] === 'object') {
+              merged.checks[d.id] = parsed.checks[d.id];
+            }
+          });
+          return merged;
+        } catch (e) {
+          return getDefaultState();
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          showToast('Storage unavailable');
+        }
+      }
+
+      // Helper to get rehab array for a day
+      function getRehabForDay(dayId) {
+        return STRENGTH_REHAB_DAYS.has(dayId)
+          ? DAILY_REHAB.concat(STRENGTH_REHAB)
+          : DAILY_REHAB;
+      }
+
+      function getCheckKey(itemId, setIndex) {
+        return `${itemId}_s${setIndex}`;
+      }
+
+      function isSetChecked(dayId, itemId, setIndex) {
+        return Boolean(state.checks[dayId] && state.checks[dayId][getCheckKey(itemId, setIndex)]);
+      }
+
+      function toggleSet(dayId, itemId, setIndex) {
+        if (!state.checks[dayId]) state.checks[dayId] = {};
+        const key = getCheckKey(itemId, setIndex);
+        state.checks[dayId][key] = !state.checks[dayId][key];
+        saveState();
+        renderAll();
+      }
+
+      function computeDayStats(dayId) {
+        const rehabItems = getRehabForDay(dayId);
+        const workoutItems = WORKOUTS[dayId] || [];
+
+        let rehabTotal = 0, rehabDone = 0;
+        rehabItems.forEach(item => {
+          rehabTotal += item.sets;
+          for (let i = 1; i <= item.sets; i++) {
+            if (isSetChecked(dayId, item.id, i)) rehabDone++;
+          }
+        });
+
+        let workoutTotal = 0, workoutDone = 0;
+        workoutItems.forEach(item => {
+          workoutTotal += item.sets;
+          for (let i = 1; i <= item.sets; i++) {
+            if (isSetChecked(dayId, item.id, i)) workoutDone++;
+          }
+        });
+
+        const total = rehabTotal + workoutTotal;
+        const done = rehabDone + workoutDone;
+        const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+        return { rehabTotal, rehabDone, workoutTotal, workoutDone, total, done, pct };
+      }
+
+      // ============================================================
+      // 4. DOM REFERENCES
+      // ============================================================
+      const headerDayTitle = document.getElementById('headerDayTitle');
+      const headerDaySubtitle = document.getElementById('headerDaySubtitle');
+      const todayBadge = document.getElementById('todayBadge');
+      const physioBadge = document.getElementById('physioBadge');
+      const dailyCounterText = document.getElementById('dailyCounterText');
+      const rehabMiniCounter = document.getElementById('rehabMiniCounter');
+      const workoutMiniCounter = document.getElementById('workoutMiniCounter');
+      const dailyProgressBar = document.getElementById('dailyProgressBar');
+      const daySelector = document.getElementById('daySelector');
+
+      const rehabList = document.getElementById('rehabList');
+      const rehabSectionBadge = document.getElementById('rehabSectionBadge');
+      const workoutList = document.getElementById('workoutList');
+      const workoutSectionBadge = document.getElementById('workoutSectionBadge');
+
+      const weeklySummaryText = document.getElementById('weeklySummaryText');
+      const weeklyOverviewGrid = document.getElementById('weeklyOverviewGrid');
+
+      const confirmModal = document.getElementById('confirmModal');
+      const confirmTitle = document.getElementById('confirmTitle');
+      const confirmMessage = document.getElementById('confirmMessage');
+      const confirmCancelBtn = document.getElementById('confirmCancelBtn');
+      const confirmAcceptBtn = document.getElementById('confirmAcceptBtn');
+
+      const backupModal = document.getElementById('backupModal');
+      const backupStatus = document.getElementById('backupStatus');
+      const jsonTextarea = document.getElementById('jsonTextarea');
+      const toastEl = document.getElementById('toast');
+
+      // ============================================================
+      // 5. RENDERING
+      // ============================================================
+      function renderAll() {
+        const dayObj = DAYS.find(d => d.id === activeDayId) || DAYS[0];
+        const stats = computeDayStats(activeDayId);
+
+        // Header
+        headerDayTitle.textContent = dayObj.full;
+        headerDaySubtitle.textContent = dayObj.subtitle;
+        todayBadge.classList.toggle('hidden', dayObj.id !== todayObj.id);
+        physioBadge.classList.toggle('hidden', !dayObj.physioDay);
+
+        // Daily progress bar & counters
+        dailyCounterText.textContent = `${stats.done} / ${stats.total} sets completed (${stats.pct}%)`;
+        rehabMiniCounter.textContent = `Rehab: ${stats.rehabDone}/${stats.rehabTotal}`;
+        workoutMiniCounter.textContent = stats.workoutTotal > 0
+          ? `Workout: ${stats.workoutDone}/${stats.workoutTotal}`
+          : 'Rest Day';
+        dailyProgressBar.style.width = `${stats.pct}%`;
+        dailyProgressBar.className = `h-full transition-all duration-200 ease-out rounded-full ${
+          stats.pct === 100 ? 'bg-emerald-400' : 'bg-emerald-500'
+        }`;
+
+        renderDaySelector();
+        renderRehabSection(stats);
+        renderWorkoutSection(stats);
+        renderWeeklyOverview();
+      }
+
+      function renderDaySelector() {
+        daySelector.innerHTML = '';
+        DAYS.forEach(d => {
+          const s = computeDayStats(d.id);
+          const isActive = d.id === activeDayId;
+          const isToday = d.id === todayObj.id;
+          const isComplete = s.total > 0 && s.done === s.total;
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = [
+            'flex flex-col items-center justify-center py-1.5 px-0.5 rounded-xl border text-center transition-colors',
+            isActive
+              ? 'bg-emerald-500/15 border-emerald-500 text-white'
+              : 'bg-surface border-borderSubtle text-zinc-400 active:bg-zinc-800',
+            isToday && !isActive ? 'ring-1 ring-emerald-500/50' : ''
+          ].join(' ');
+
+          const labelClass = isActive ? 'text-white font-bold' : isToday ? 'text-emerald-400 font-bold' : 'font-semibold';
+          const pctLabel = isComplete ? '&#10003;' : `${s.pct}%`;
+          const pctClass = isComplete
+            ? 'text-emerald-400 font-bold'
+            : isActive ? 'text-emerald-300' : 'text-zinc-500';
+
+          btn.innerHTML = `
+            <span class="text-[11px] leading-tight ${labelClass}">${d.short}</span>
+            <span class="text-[10px] leading-tight mt-0.5 ${pctClass}">${pctLabel}</span>
+          `;
+          btn.addEventListener('click', () => {
+            activeDayId = d.id;
+            renderAll();
+          });
+          daySelector.appendChild(btn);
+        });
+      }
+
+      function renderExerciseCard(item, accentColor, isWorkout) {
+        let doneCount = 0;
+        for (let i = 1; i <= item.sets; i++) {
+          if (isSetChecked(activeDayId, item.id, i)) doneCount++;
+        }
+        const allDone = doneCount === item.sets;
+
+        const card = document.createElement('div');
+        card.className = [
+          'rounded-2xl border p-3.5 transition-colors',
+          allDone
+            ? 'bg-emerald-950/20 border-emerald-500/40'
+            : 'bg-surface border-borderSubtle'
+        ].join(' ');
+
+        // Top metadata row
+        const headerHtml = isWorkout
+          ? `
+            <div class="flex items-start justify-between gap-2 mb-2.5">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-zinc-800 text-[11px] font-bold text-zinc-300 shrink-0">${item.order}</span>
+                  <h3 class="text-sm font-bold leading-snug ${allDone ? 'text-emerald-300' : 'text-white'}">${item.name}</h3>
+                </div>
+                <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1.5 ml-7 text-[11px] font-medium">
+                  <span class="text-zinc-200 bg-zinc-800/90 px-2 py-0.5 rounded-md">${item.reps}</span>
+                  <span class="text-zinc-300 bg-zinc-800/90 px-2 py-0.5 rounded-md">Rest: ${item.rest}</span>
+                  <span class="text-amber-300 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md">${item.load}</span>
+                </div>
+              </div>
+              <span class="text-xs font-bold shrink-0 ${allDone ? 'text-emerald-400' : 'text-zinc-500'}">${doneCount}/${item.sets}</span>
+            </div>
+          `
+          : `
+            <div class="flex items-start justify-between gap-2 mb-2.5">
+              <div class="min-w-0">
+                <span class="inline-block text-[10px] font-bold uppercase tracking-wider text-sky-400/90 mb-0.5">${item.category}</span>
+                <h3 class="text-sm font-bold leading-snug ${allDone ? 'text-emerald-300' : 'text-white'}">${item.name}</h3>
+                <p class="text-xs font-medium text-zinc-400 mt-1">${item.reps}</p>
+              </div>
+              <span class="text-xs font-bold shrink-0 ${allDone ? 'text-emerald-400' : 'text-zinc-500'}">${doneCount}/${item.sets}</span>
+            </div>
+          `;
+
+        // Set checkboxes grid
+        const gridCols = item.sets === 4 ? 'grid-cols-2 sm:grid-cols-4' : item.sets === 3 ? 'grid-cols-3' : 'grid-cols-2';
+        let setsHtml = `<div class="grid ${gridCols} gap-2">`;
+        for (let i = 1; i <= item.sets; i++) {
+          const checked = isSetChecked(activeDayId, item.id, i);
+          setsHtml += `
+            <button type="button"
+              data-item-id="${item.id}"
+              data-set-index="${i}"
+              aria-pressed="${checked}"
+              class="set-btn flex items-center justify-center gap-2 min-h-[46px] px-2 rounded-xl border font-bold text-xs ${
+                checked
+                  ? accentColor === 'sky'
+                    ? 'bg-sky-500 border-sky-400 text-zinc-950'
+                    : 'bg-emerald-500 border-emerald-400 text-zinc-950'
+                  : 'bg-surfaceElevated border-zinc-700/80 text-zinc-200 active:bg-zinc-800'
+              }">
+              <span class="inline-flex items-center justify-center w-4 h-4 rounded border text-[10px] font-black ${
+                checked
+                  ? 'border-zinc-950/60 bg-zinc-950/15 text-zinc-950'
+                  : 'border-zinc-500 bg-transparent text-transparent'
+              }">&#10003;</span>
+              <span>Set ${i}</span>
+            </button>
+          `;
+        }
+        setsHtml += `</div>`;
+
+        card.innerHTML = headerHtml + setsHtml;
+
+        card.querySelectorAll('.set-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const itemId = btn.getAttribute('data-item-id');
+            const setIndex = Number(btn.getAttribute('data-set-index'));
+            toggleSet(activeDayId, itemId, setIndex);
+          });
+        });
+
+        return card;
+      }
+
+      function renderRehabSection(stats) {
+        rehabSectionBadge.textContent = `${stats.rehabDone} / ${stats.rehabTotal}`;
+        rehabList.innerHTML = '';
+        const items = getRehabForDay(activeDayId);
+        items.forEach(item => {
+          rehabList.appendChild(renderExerciseCard(item, 'sky', false));
+        });
+      }
+
+      function renderWorkoutSection(stats) {
+        const items = WORKOUTS[activeDayId] || [];
+        if (items.length === 0) {
+          workoutSectionBadge.textContent = 'Rest Day';
+          workoutList.innerHTML = `
+            <div class="rounded-2xl bg-surface border border-borderSubtle p-6 text-center">
+              <p class="text-base font-bold text-zinc-200">Rest Day</p>
+              <p class="text-xs text-zinc-500 mt-1">Rehab routine only today.</p>
+            </div>
+          `;
+          return;
+        }
+        workoutSectionBadge.textContent = `${stats.workoutDone} / ${stats.workoutTotal}`;
+        workoutList.innerHTML = '';
+        items.forEach(item => {
+          workoutList.appendChild(renderExerciseCard(item, 'emerald', true));
+        });
+      }
+
+      function renderWeeklyOverview() {
+        let weekTotal = 0, weekDone = 0;
+        weeklyOverviewGrid.innerHTML = '';
+
+        DAYS.forEach(d => {
+          const s = computeDayStats(d.id);
+          weekTotal += s.total;
+          weekDone += s.done;
+          const isComplete = s.total > 0 && s.done === s.total;
+
+          const row = document.createElement('button');
+          row.type = 'button';
+          row.className = 'w-full flex items-center gap-3 text-left py-1.5 px-2 rounded-xl hover:bg-surfaceElevated active:bg-zinc-800 transition-colors';
+          row.innerHTML = `
+            <span class="w-9 text-xs font-bold ${d.id === activeDayId ? 'text-emerald-400' : 'text-zinc-300'}">${d.short}</span>
+            <div class="flex-1 h-2 bg-zinc-800 rounded-full overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-200 ${isComplete ? 'bg-emerald-400' : 'bg-emerald-600'}" style="width: ${s.pct}%;"></div>
+            </div>
+            <span class="w-16 text-right text-[11px] font-semibold ${isComplete ? 'text-emerald-400' : 'text-zinc-400'}">
+              ${isComplete ? '&#10003; ' : ''}${s.pct}%
+            </span>
+          `;
+          row.addEventListener('click', () => {
+            activeDayId = d.id;
+            renderAll();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+          weeklyOverviewGrid.appendChild(row);
+        });
+
+        const weekPct = weekTotal > 0 ? Math.round((weekDone / weekTotal) * 100) : 0;
+        weeklySummaryText.textContent = `${weekDone} / ${weekTotal} sets completed (${weekPct}%)`;
+      }
+
+      // ============================================================
+      // 6. MODALS, RESETS & BACKUP
+      // ============================================================
+      function openConfirm(title, message, onConfirm) {
+        confirmTitle.textContent = title;
+        confirmMessage.textContent = message;
+        pendingConfirmAction = onConfirm;
+        confirmModal.classList.remove('hidden');
+      }
+
+      function closeConfirm() {
+        confirmModal.classList.add('hidden');
+        pendingConfirmAction = null;
+      }
+
+      document.getElementById('resetDayBtn').addEventListener('click', () => {
+        const dayObj = DAYS.find(d => d.id === activeDayId);
+        openConfirm(
+          `Reset ${dayObj.full}?`,
+          `Uncheck all rehab and workout sets for ${dayObj.full}?`,
+          () => {
+            state.checks[activeDayId] = {};
+            saveState();
+            renderAll();
+            showToast(`${dayObj.full} reset`);
+          }
+        );
+      });
+
+      document.getElementById('weeklyResetBtn').addEventListener('click', () => {
+        openConfirm(
+          'Weekly Reset?',
+          'Uncheck all sets across Monday through Sunday?',
+          () => {
+            state = getDefaultState();
+            saveState();
+            renderAll();
+            showToast('Week reset');
+          }
+        );
+      });
+
+      confirmCancelBtn.addEventListener('click', closeConfirm);
+      confirmAcceptBtn.addEventListener('click', () => {
+        if (pendingConfirmAction) pendingConfirmAction();
+        closeConfirm();
+      });
+
+      // Backup Modal
+      document.getElementById('openBackupBtn').addEventListener('click', () => {
+        backupStatus.textContent = '';
+        jsonTextarea.value = '';
+        backupModal.classList.remove('hidden');
+      });
+
+      document.getElementById('closeBackupBtn').addEventListener('click', () => {
+        backupModal.classList.add('hidden');
+      });
+
+      document.getElementById('exportJsonBtn').addEventListener('click', () => {
+        try {
+          const dataStr = JSON.stringify(state, null, 2);
+          const blob = new Blob([dataStr], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          const stamp = new Date().toISOString().slice(0, 10);
+          a.href = url;
+          a.download = `checklist-backup-${stamp}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          backupStatus.className = 'text-xs text-center mt-2.5 min-h-[1rem] text-emerald-400';
+          backupStatus.textContent = 'Backup downloaded.';
+        } catch (err) {
+          backupStatus.className = 'text-xs text-center mt-2.5 min-h-[1rem] text-red-400';
+          backupStatus.textContent = 'Download failed.';
+        }
+      });
+
+      document.getElementById('copyJsonBtn').addEventListener('click', () => {
+        const dataStr = JSON.stringify(state, null, 2);
+        jsonTextarea.value = dataStr;
+        jsonTextarea.select();
+        try {
+          document.execCommand('copy');
+          backupStatus.className = 'text-xs text-center mt-2.5 min-h-[1rem] text-emerald-400';
+          backupStatus.textContent = 'JSON copied to clipboard.';
+        } catch (err) {
+          backupStatus.className = 'text-xs text-center mt-2.5 min-h-[1rem] text-zinc-300';
+          backupStatus.textContent = 'Select and copy text above.';
+        }
+      });
+
+      function applyImportedJson(rawText) {
+        try {
+          const parsed = JSON.parse(rawText);
+          if (!parsed || typeof parsed !== 'object' || !parsed.checks) {
+            throw new Error('Invalid format');
+          }
+          const next = getDefaultState();
+          DAYS.forEach(d => {
+            if (parsed.checks[d.id] && typeof parsed.checks[d.id] === 'object') {
+              next.checks[d.id] = parsed.checks[d.id];
+            }
+          });
+          state = next;
+          saveState();
+          renderAll();
+          backupStatus.className = 'text-xs text-center mt-2.5 min-h-[1rem] text-emerald-400';
+          backupStatus.textContent = 'Backup restored successfully.';
+          showToast('Backup restored');
+        } catch (err) {
+          backupStatus.className = 'text-xs text-center mt-2.5 min-h-[1rem] text-red-400';
+          backupStatus.textContent = 'Invalid JSON backup.';
+        }
+      }
+
+      document.getElementById('importFileInput').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => applyImportedJson(String(reader.result || ''));
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('restoreTextBtn').addEventListener('click', () => {
+        const raw = jsonTextarea.value.trim();
+        if (!raw) {
+          backupStatus.className = 'text-xs text-center mt-2.5 min-h-[1rem] text-red-400';
+          backupStatus.textContent = 'Paste JSON first.';
+          return;
+        }
+        applyImportedJson(raw);
+      });
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.add('hidden');
+        }, 1800);
+      }
+
+      // Close modals on backdrop tap
+      [confirmModal, backupModal].forEach(modal => {
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) modal.classList.add('hidden');
+        });
+      });
+
+      // Init
+      injectManifest();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
